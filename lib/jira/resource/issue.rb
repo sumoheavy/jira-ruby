@@ -149,6 +149,23 @@ module JIRA
         url
       end
 
+      # The JIRA REST API identifies an issue by either its numeric id or its
+      # key ({issueIdOrKey}), so fall back to the key when no id is set.
+      #
+      # This allows an issue to be referenced by key alone, without fetching it
+      # first:
+      #
+      #   issue = client.Issue.build('key' => 'SUP-3000')
+      #   issue.save(fields: { summary: 'Updated issue' })
+      #
+      # Such an issue addresses the single issue endpoint, is not a new record,
+      # and can be used as the parent of nested resources.
+      #
+      # @return [String, nil] the id, or the key when no id is set
+      def key_value
+        super || @attrs['key']
+      end
+
       # Fetches the attributes for the specified resource from JIRA unless
       # the resource is already expanded and the optional force reload flag
       # is not set

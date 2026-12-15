@@ -70,6 +70,96 @@ describe JIRA::Resource::Issue do
     expect(issue_from_id.attrs).to eq(issue_from_key.attrs)
   end
 
+  describe 'an issue built from a key without an id' do
+    subject(:issue) { described_class.build(client, 'key' => 'SUP-3000') }
+
+    let(:response) { instance_double(Response, body: nil) }
+
+    it 'uses the key as its key value' do
+      expect(issue.key_value).to eq('SUP-3000')
+    end
+
+    it 'is not a new record' do
+      expect(issue).not_to be_new_record
+    end
+
+    it 'generates the URL of the single issue' do
+      expect(issue.url).to eq('/jira/rest/api/2/issue/SUP-3000')
+      expect(issue.path_component).to eq('/issue/SUP-3000')
+    end
+
+    it 'PUTs to the single issue URL on save' do
+      expect(client).to receive(:put)
+        .with('/jira/rest/api/2/issue/SUP-3000', '{"fields":{"summary":"Updated issue"}}')
+        .and_return(response)
+
+      expect(issue.save(fields: { summary: 'Updated issue' })).to be_truthy
+    end
+
+    it 'DELETEs the single issue URL' do
+      expect(client).to receive(:delete).with('/jira/rest/api/2/issue/SUP-3000').and_return(response)
+
+      issue.delete
+      expect(issue).to be_deleted
+    end
+
+    it 'GETs the single issue URL on fetch' do
+      expect(client).to receive(:get).with('/jira/rest/api/2/issue/SUP-3000')
+                                     .and_return(instance_double(Response, body: '{"id":"101","key":"SUP-3000"}'))
+
+      issue.fetch
+      expect(issue.id).to eq('101')
+      expect(issue.key_value).to eq('101')
+    end
+
+    it 'is used as the parent path of nested resources' do
+      expect(JIRA::Resource::Comment.new(client, issue:).url).to eq('/jira/rest/api/2/issue/SUP-3000/comment')
+      expect(JIRA::Resource::Worklog.new(client, issue:).url).to eq('/jira/rest/api/2/issue/SUP-3000/worklog')
+      expect(JIRA::Resource::Transition.new(client, issue:).url).to eq('/jira/rest/api/2/issue/SUP-3000/transitions')
+      expect(JIRA::Resource::Attachment.new(client, issue:).url).to eq('/jira/rest/api/2/issue/SUP-3000/attachments')
+      expect(JIRA::Resource::Watcher.new(client, issue:).url).to eq('/jira/rest/api/2/issue/SUP-3000/watchers')
+      expect(JIRA::Resource::Remotelink.new(client, issue:).url).to eq('/jira/rest/api/2/issue/SUP-3000/remotelink')
+      expect(JIRA::Resource::Properties.new(client, issue:).url).to eq('/jira/rest/api/2/issue/SUP-3000/properties')
+    end
+
+    it 'is used as the parent path of resources built through a has_many relationship' do
+      expect(issue.comments.build.url).to eq('/jira/rest/api/2/issue/SUP-3000/comment')
+      expect(issue.worklogs.build.url).to eq('/jira/rest/api/2/issue/SUP-3000/worklog')
+      expect(issue.transitions.build.url).to eq('/jira/rest/api/2/issue/SUP-3000/transitions')
+    end
+  end
+
+  describe '#key_value' do
+    it 'prefers the id when both the id and the key are set' do
+      issue = described_class.build(client, 'id' => '101', 'key' => 'SUP-3000')
+
+      expect(issue.key_value).to eq('101')
+      expect(issue.url).to eq('/jira/rest/api/2/issue/101')
+    end
+
+    it 'falls back to the key when the id is nil' do
+      issue = described_class.build(client, 'id' => nil, 'key' => 'SUP-3000')
+
+      expect(issue.key_value).to eq('SUP-3000')
+      expect(issue).not_to be_new_record
+      expect(issue.url).to eq('/jira/rest/api/2/issue/SUP-3000')
+    end
+
+    it 'is nil when neither the id nor the key is set' do
+      issue = described_class.build(client, 'fields' => { 'summary' => 'New issue' })
+
+      expect(issue.key_value).to be_nil
+      expect(issue).to be_new_record
+      expect(issue.url).to eq('/jira/rest/api/2/issue')
+    end
+
+    it 'does not take precedence over the self URL' do
+      issue = described_class.build(client, 'key' => 'SUP-3000', 'self' => 'http://foo/jira/rest/api/2/issue/101')
+
+      expect(issue.url).to eq('http://foo/jira/rest/api/2/issue/101')
+    end
+  end
+
   describe '.jql' do
     subject { described_class.jql(client, 'foo bar', args) }
 
