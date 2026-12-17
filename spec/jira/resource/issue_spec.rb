@@ -290,4 +290,34 @@ describe JIRA::Resource::Issue do
       expect(subject.properties.length).to eq(2)
     end
   end
+
+  describe '#watchers' do
+    subject do
+      described_class.new(client, attrs: {
+                            'id' => '123',
+                            'fields' => {
+                              'watches' => {
+                                'self' => 'http://localhost:2990/jira/rest/api/2/issue/123/watchers',
+                                'watchCount' => 1,
+                                'isWatching' => false,
+                                'watchers' => [
+                                  { 'name' => 'admin', 'displayName' => 'admin', 'active' => false }
+                                ]
+                              }
+                            }
+                          })
+    end
+
+    it 'returns the watchers included in the issue attributes' do
+      expect(subject).to have_many(:watchers, JIRA::Resource::Watcher)
+      expect(subject.watchers.length).to eq(1)
+      expect(subject.watchers.first.name).to eq('admin')
+    end
+
+    it 'returns an empty collection when the watches field carries no watchers' do
+      subject.attrs['fields']['watches'].delete('watchers')
+
+      expect(subject.watchers.length).to eq(0)
+    end
+  end
 end
