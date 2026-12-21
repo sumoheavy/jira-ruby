@@ -9,7 +9,7 @@ group :development do
   gem 'rake', '~> 13.2', '>= 13.2.1'
   gem 'rspec', '~> 3.0', '>= 3.13'
   gem 'wdm', '>= 0.1.0' if Gem.win_platform?
-  gem 'webmock', '~> 3.23', '>= 3.23.0'
+  gem 'webmock', '~> 5.1'
 end
 
 group :development, :test do
